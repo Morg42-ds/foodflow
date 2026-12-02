@@ -44,13 +44,16 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
         <header className="bg-white border-b border-cream-200 px-6 py-4 flex items-center justify-between">
           <h1 className="text-lg font-bold text-sage-900">{title}</h1>
           {/* Mobile nav */}
-          <div className="flex md:hidden gap-2">
+          <div className="flex md:hidden gap-1">
             {NAV.map(({ to, icon: Icon }) => (
               <NavLink key={to} to={to} end={to === '/admin'}
                 className={({ isActive }) => `p-2 rounded-xl ${isActive ? 'bg-sage-600 text-white' : 'text-sage-500'}`}>
                 <Icon className="w-5 h-5" />
               </NavLink>
             ))}
+            <button onClick={() => signOut()} className="p-2 text-sage-400 hover:text-sage-700 rounded-xl">
+              <LogOut className="w-5 h-5" />
+            </button>
           </div>
         </header>
         <main className="flex-1 p-6 overflow-auto">
