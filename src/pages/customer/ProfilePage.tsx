@@ -26,8 +26,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [firstName, setFirstName] = useState(profile?.first_name ?? '')
   const [householdSize, setHouseholdSize] = useState(profile?.household_size ?? 1)
-  const [experience, setExperience] = useState(profile?.cooking_experience ?? 'intermediate')
-  const [cookTime, setCookTime] = useState(profile?.typical_cook_time ?? 'flexible')
+  const [experience, setExperience] = useState<string>(profile?.cooking_experience ?? 'intermediate')
+  const [cookTime, setCookTime] = useState<string>(profile?.typical_cook_time ?? 'flexible')
   const [dietary, setDietary] = useState<string[]>([])
   const [pilotCommitted, setPilotCommitted] = useState(false)
 

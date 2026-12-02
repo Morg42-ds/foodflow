@@ -37,9 +37,6 @@ export default function MealPlanPage() {
   async function submitRequest() {
     if (!user) return
     setSubmitting(true)
-    const startDate = new Date()
-    const endDate = new Date(Date.now() + days * 86400000)
-
     const { data: req } = await supabase.from('requests').insert({
       user_id: user.id,
       request_type: 'meal_plan',
@@ -62,7 +59,7 @@ export default function MealPlanPage() {
     loadPlans()
   }
 
-  async function generateShoppingList(plan: PlanWithMeals) {
+  async function generateShoppingList(_plan: PlanWithMeals) {
     if (!user) return
     let { data: list } = await supabase.from('shopping_lists').select('id').eq('user_id', user.id).eq('status', 'active').single()
     if (!list) {

@@ -19,7 +19,6 @@ import AdminRespondPhotoPage from './pages/admin/AdminRespondPhotoPage'
 import AdminRespondPlanPage from './pages/admin/AdminRespondPlanPage'
 
 function PendingPage() {
-  const { user } = useAuth()
   return (
     <div className="min-h-screen bg-cream-50 flex items-center justify-center px-4">
       <div className="text-center">

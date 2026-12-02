@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Clock, ChefHat, Plus, CheckCircle, XCircle, RefreshCw, Camera } from 'lucide-react'
+import { Clock, ChefHat, Plus, CheckCircle, XCircle, RefreshCw } from 'lucide-react'
 import AppShell from '../../components/layout/AppShell'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
@@ -19,7 +19,6 @@ export default function RecommendationResultsPage() {
   const [recs, setRecs] = useState<RecWithIngredients[]>([])
   const [expanded, setExpanded] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const fileRef = { current: null as HTMLInputElement | null }
 
   useEffect(() => {
     if (!requestId || !user) return
@@ -83,8 +82,6 @@ export default function RecommendationResultsPage() {
     )
     alert(`${missing.length} ingredient${missing.length > 1 ? 's' : ''} added to your shopping list!`)
   }
-
-  const diff = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const
 
   if (loading) return <AppShell title="Recommendations"><div className="text-center py-16 text-sage-400">Loading…</div></AppShell>
 

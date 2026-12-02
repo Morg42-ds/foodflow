@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { LayoutDashboard, Inbox, Users, BarChart3, LogOut, Leaf } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 
@@ -12,7 +12,6 @@ const NAV = [
 
 export default function AdminLayout({ children, title }: { children: ReactNode; title: string }) {
   const { signOut } = useAuth()
-  const navigate = useNavigate()
 
   return (
     <div className="min-h-screen bg-cream-50 flex">

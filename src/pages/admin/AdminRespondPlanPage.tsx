@@ -96,8 +96,8 @@ export default function AdminRespondPlanPage() {
           <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 text-sm space-y-1">
             <p className="font-semibold text-blue-800">Plan for {(request as never as { profiles: Profile }).profiles?.first_name}</p>
             <p>Days: {String(meta.days)} · People: {String(meta.people)} · Meals: {String((meta.meals as string[])?.join(', '))}</p>
-            {meta.budget && <p>Budget: {String(meta.budget)}</p>}
-            {meta.constraints && <p>Notes: {String(meta.constraints)}</p>}
+            {meta.budget ? <p>Budget: {String(meta.budget)}</p> : null}
+            {meta.constraints ? <p>Notes: {String(meta.constraints)}</p> : null}
           </div>
         )}
 
