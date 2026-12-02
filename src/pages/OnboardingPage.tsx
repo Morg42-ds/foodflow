@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { track } from '../lib/analytics'
@@ -21,8 +22,10 @@ const COOK_TIME = [
 
 export default function OnboardingPage() {
   const { user, refreshProfile } = useAuth()
+  const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const [householdSize, setHouseholdSize] = useState(1)
   const [dietary, setDietary] = useState<string[]>([])
@@ -122,16 +125,23 @@ export default function OnboardingPage() {
   async function finish() {
     if (!user) return
     setLoading(true)
+    setError(null)
     const allergyList = allergies.split(',').map(s => s.trim()).filter(Boolean)
     const dislikeList = dislikes.split(',').map(s => s.trim()).filter(Boolean)
 
-    await supabase.from('profiles').update({
+    const { error: profileError } = await supabase.from('profiles').update({
       household_size: householdSize,
       cooking_experience: experience as never,
       typical_cook_time: cookTime as never,
       onboarding_completed: true,
       consent_given: true,
     }).eq('id', user.id)
+
+    if (profileError) {
+      setError('Could not save profile: ' + profileError.message)
+      setLoading(false)
+      return
+    }
 
     await supabase.from('user_preferences').upsert({
       user_id: user.id,
@@ -144,6 +154,7 @@ export default function OnboardingPage() {
     track('onboarding_completed')
     await refreshProfile()
     setLoading(false)
+    navigate('/')
   }
 
   const isLast = step === steps.length - 1
@@ -162,6 +173,9 @@ export default function OnboardingPage() {
 
         <div className="flex-1">{steps[step]}</div>
 
+        {error && (
+          <div className="mb-3 px-4 py-3 bg-red-50 border border-red-200 rounded-2xl text-sm text-red-700">{error}</div>
+        )}
         <div className="flex gap-3 mt-8">
           {step > 0 && (
             <button onClick={() => setStep(s => s - 1)}
