@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import AdminLayout from './AdminLayout'
 import type { Request, Profile, UserPreferences, KitchenPhoto } from '../../types/database'
+// UserPreferences kept for type reference in RequestWithUser
 import { formatDistanceToNow } from 'date-fns'
 
 interface RequestWithUser extends Request {
-  profiles: Profile & { user_preferences: UserPreferences[] }
+  profiles: Profile & { user_preferences: UserPreferences[] | null }
   kitchen_photos: KitchenPhoto[]
 }
 
@@ -23,7 +24,7 @@ export default function AdminRequestsPage() {
     setLoading(true)
     let q = supabase.from('requests').select(`
       *,
-      profiles(*, user_preferences(*)),
+      profiles(*),
       kitchen_photos(*)
     `).order('created_at', { ascending: false })
     if (filter !== 'all') q = q.eq('status', filter)
@@ -89,14 +90,6 @@ export default function AdminRequestsPage() {
               <InfoRow label="Customer" value={`${selected.profiles?.first_name ?? '—'} (${selected.profiles?.email})`} />
               <InfoRow label="Submitted" value={new Date(selected.created_at).toLocaleString()} />
               <InfoRow label="Status" value={selected.status} />
-              {selected.profiles?.user_preferences?.[0]?.allergies?.length > 0 && (
-                <div className="bg-red-50 border border-red-200 rounded-xl p-2">
-                  <p className="text-red-700 text-xs font-semibold">⚠ Allergies: {selected.profiles.user_preferences[0].allergies.join(', ')}</p>
-                </div>
-              )}
-              {selected.profiles?.user_preferences?.[0]?.dietary_restrictions?.length > 0 && (
-                <InfoRow label="Dietary" value={selected.profiles.user_preferences[0].dietary_restrictions.join(', ')} />
-              )}
             </div>
 
             {selected.metadata && Object.keys(selected.metadata as object).length > 0 && (
