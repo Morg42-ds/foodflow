@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import AdminLayout from './AdminLayout'
 import type { Request, Profile, UserPreferences, KitchenPhoto } from '../../types/database'
-// UserPreferences kept for type reference in RequestWithUser
 import { formatDistanceToNow } from 'date-fns'
 
 interface RequestWithUser extends Request {
@@ -16,6 +15,7 @@ export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<RequestWithUser[]>([])
   const [filter, setFilter] = useState<Filter>('pending')
   const [selected, setSelected] = useState<RequestWithUser | null>(null)
+  const [selectedPrefs, setSelectedPrefs] = useState<UserPreferences | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => { loadRequests() }, [filter])
@@ -31,6 +31,13 @@ export default function AdminRequestsPage() {
     const { data } = await q.limit(50)
     setRequests((data as RequestWithUser[]) ?? [])
     setLoading(false)
+  }
+
+  async function selectRequest(req: RequestWithUser) {
+    setSelected(req)
+    setSelectedPrefs(null)
+    const { data } = await supabase.from('user_preferences').select('*').eq('user_id', req.user_id).single()
+    setSelectedPrefs(data as UserPreferences | null)
   }
 
   async function updateStatus(id: string, status: Request['status']) {
@@ -65,7 +72,7 @@ export default function AdminRequestsPage() {
           {loading && <p className="text-sage-400 text-sm">Loading…</p>}
           {!loading && requests.length === 0 && <p className="text-sage-400 text-sm">No requests found.</p>}
           {requests.map(req => (
-            <button key={req.id} onClick={() => setSelected(req)}
+            <button key={req.id} onClick={() => selectRequest(req)}
               className={`w-full text-left bg-white rounded-2xl border p-4 hover:border-sage-300 transition-all ${selected?.id === req.id ? 'border-sage-500' : 'border-cream-200'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -90,6 +97,17 @@ export default function AdminRequestsPage() {
               <InfoRow label="Customer" value={`${selected.profiles?.first_name ?? '—'} (${selected.profiles?.email})`} />
               <InfoRow label="Submitted" value={new Date(selected.created_at).toLocaleString()} />
               <InfoRow label="Status" value={selected.status} />
+              {selectedPrefs?.allergies && selectedPrefs.allergies.length > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-2">
+                  <p className="text-red-700 text-xs font-semibold">⚠ Allergies: {selectedPrefs.allergies.join(', ')}</p>
+                </div>
+              )}
+              {selectedPrefs?.dietary_restrictions && selectedPrefs.dietary_restrictions.length > 0 && (
+                <InfoRow label="Dietary" value={selectedPrefs.dietary_restrictions.join(', ')} />
+              )}
+              {selectedPrefs?.disliked_foods && selectedPrefs.disliked_foods.length > 0 && (
+                <InfoRow label="Dislikes" value={selectedPrefs.disliked_foods.join(', ')} />
+              )}
             </div>
 
             {selected.metadata && Object.keys(selected.metadata as object).length > 0 && (
