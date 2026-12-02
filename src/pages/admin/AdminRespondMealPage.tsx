@@ -31,9 +31,10 @@ export default function AdminRespondMealPage() {
 
   useEffect(() => {
     if (!requestId) return
-    supabase.from('requests').select('*, profiles(*)').eq('id', requestId).single().then(({ data }) => {
-      setRequest(data as never)
+    supabase.from('requests').select('*').eq('id', requestId).single().then(async ({ data }) => {
       if (data) {
+        const { data: prof } = await supabase.from('profiles').select('*').eq('id', (data as never as { user_id: string }).user_id).single()
+        setRequest({ ...(data as object), profiles: prof } as never)
         supabase.from('ingredients').select('*').eq('user_id', (data as never as { user_id: string }).user_id).eq('status', 'available').then(({ data: ings }) => setInventory(ings ?? []))
       }
     })

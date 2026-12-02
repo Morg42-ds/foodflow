@@ -40,9 +40,9 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
       </aside>
 
       {/* Main */}
-      <div className="flex-1 flex flex-col min-h-screen">
-        <header className="bg-white border-b border-cream-200 px-6 py-4 flex items-center justify-between">
-          <h1 className="text-lg font-bold text-sage-900">{title}</h1>
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <header className="bg-white border-b border-cream-200 px-4 md:px-6 py-3 md:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] flex items-center justify-between gap-2">
+          <h1 className="text-lg font-bold text-sage-900 truncate">{title}</h1>
           {/* Mobile nav */}
           <div className="flex md:hidden gap-1">
             {NAV.map(({ to, icon: Icon }) => (
@@ -56,7 +56,7 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
             </button>
           </div>
         </header>
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 p-4 md:p-6 overflow-x-hidden">
           {children}
         </main>
       </div>

@@ -10,6 +10,12 @@
   html {
     font-family: 'Inter', system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  html, body {
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {

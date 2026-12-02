@@ -41,26 +41,29 @@ export default function AdminCustomersPage() {
   return (
     <AdminLayout title="Customers">
       <div className="flex gap-4">
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 min-w-0">
           {loading && <p className="text-sage-400 text-sm">Loading…</p>}
           <div className="bg-white rounded-2xl border border-cream-200 overflow-hidden">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm table-fixed">
               <thead className="bg-cream-50 border-b border-cream-200">
                 <tr>
-                  <th className="text-left px-4 py-3 text-sage-500 font-medium">Name</th>
-                  <th className="text-left px-4 py-3 text-sage-500 font-medium">Email</th>
-                  <th className="text-center px-4 py-3 text-sage-500 font-medium">Requests</th>
-                  <th className="text-left px-4 py-3 text-sage-500 font-medium">Joined</th>
+                  <th className="text-left px-3 py-3 text-sage-500 font-medium">Name</th>
+                  <th className="hidden md:table-cell text-left px-3 py-3 text-sage-500 font-medium">Email</th>
+                  <th className="w-20 text-center px-3 py-3 text-sage-500 font-medium">Requests</th>
+                  <th className="hidden md:table-cell text-left px-3 py-3 text-sage-500 font-medium">Joined</th>
                 </tr>
               </thead>
               <tbody>
                 {customers.map(c => (
                   <tr key={c.id} onClick={() => loadFeedback(c.id)}
                     className={`border-b border-cream-100 cursor-pointer hover:bg-cream-50 ${selected === c.id ? 'bg-sage-50' : ''}`}>
-                    <td className="px-4 py-3 font-medium text-sage-800">{c.first_name ?? '—'}</td>
-                    <td className="px-4 py-3 text-sage-500">{c.email}</td>
-                    <td className="px-4 py-3 text-center text-sage-700 font-medium">{c.request_count}</td>
-                    <td className="px-4 py-3 text-sage-400 text-xs">{new Date(c.created_at).toLocaleDateString()}</td>
+                    <td className="px-3 py-3">
+                      <p className="font-medium text-sage-800 truncate">{c.first_name ?? '—'}</p>
+                      <p className="md:hidden text-xs text-sage-400 truncate">{c.email}</p>
+                    </td>
+                    <td className="hidden md:table-cell px-3 py-3 text-sage-500 truncate">{c.email}</td>
+                    <td className="px-3 py-3 text-center text-sage-700 font-medium">{c.request_count}</td>
+                    <td className="hidden md:table-cell px-3 py-3 text-sage-400 text-xs">{new Date(c.created_at).toLocaleDateString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -69,13 +72,13 @@ export default function AdminCustomersPage() {
         </div>
 
         {selected && selectedCustomer && (
-          <div className="w-72 bg-white rounded-3xl border border-cream-200 p-4 space-y-4 h-fit sticky top-0">
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-4 md:static md:inset-auto md:z-auto md:w-72 md:shrink-0 md:rounded-3xl md:border md:border-cream-200 md:h-fit md:sticky md:top-0">
             <div className="flex justify-between items-start">
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-bold text-sage-800">{selectedCustomer.first_name ?? 'User'}</h3>
-                <p className="text-xs text-sage-400">{selectedCustomer.email}</p>
+                <p className="text-xs text-sage-400 break-all">{selectedCustomer.email}</p>
               </div>
-              <button onClick={() => setSelected(null)} className="text-sage-400">✕</button>
+              <button onClick={() => setSelected(null)} className="p-2 -m-2 text-lg text-sage-400">✕</button>
             </div>
             <div className="text-sm space-y-2">
               <Row label="Household" value={String(selectedCustomer.household_size ?? 1)} />

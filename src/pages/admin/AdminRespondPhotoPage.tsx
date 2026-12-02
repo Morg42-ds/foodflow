@@ -18,7 +18,11 @@ export default function AdminRespondPhotoPage() {
 
   useEffect(() => {
     if (!requestId) return
-    supabase.from('requests').select('*, profiles(*)').eq('id', requestId).single().then(({ data }) => setRequest(data as never))
+    supabase.from('requests').select('*').eq('id', requestId).single().then(async ({ data }) => {
+      if (!data) return
+      const { data: prof } = await supabase.from('profiles').select('*').eq('id', (data as never as { user_id: string }).user_id).single()
+      setRequest({ ...(data as object), profiles: prof } as never)
+    })
     supabase.from('kitchen_photos').select('*').eq('request_id', requestId).then(({ data }) => {
       setPhotos(data ?? [])
       data?.forEach(async p => {

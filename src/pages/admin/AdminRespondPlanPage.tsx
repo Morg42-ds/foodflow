@@ -18,9 +18,10 @@ export default function AdminRespondPlanPage() {
 
   useEffect(() => {
     if (!requestId) return
-    supabase.from('requests').select('*, profiles(*)').eq('id', requestId).single().then(({ data }) => {
-      setRequest(data as never)
+    supabase.from('requests').select('*').eq('id', requestId).single().then(async ({ data }) => {
       if (data) {
+        const { data: prof } = await supabase.from('profiles').select('*').eq('id', (data as never as { user_id: string }).user_id).single()
+        setRequest({ ...(data as object), profiles: prof } as never)
         const meta = (data as never as { metadata: Record<string, unknown> }).metadata ?? {}
         const days = Number(meta.days ?? 5)
         const mealTypes = (meta.meals as string[] ?? ['dinner'])

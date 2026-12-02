@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import AdminLayout from './AdminLayout'
 import type { Request, Profile, UserPreferences, KitchenPhoto } from '../../types/database'
 import { formatDistanceToNow } from 'date-fns'
+import { Copy, Check } from 'lucide-react'
 
 interface RequestWithUser extends Request {
   profiles: Profile & { user_preferences: UserPreferences[] | null }
@@ -17,19 +18,36 @@ export default function AdminRequestsPage() {
   const [selected, setSelected] = useState<RequestWithUser | null>(null)
   const [selectedPrefs, setSelectedPrefs] = useState<UserPreferences | null>(null)
   const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => { loadRequests() }, [filter])
 
   async function loadRequests() {
     setLoading(true)
-    let q = supabase.from('requests').select(`
-      *,
-      profiles(*),
-      kitchen_photos(*)
-    `).order('created_at', { ascending: false })
+    setError(null)
+    let q = supabase.from('requests').select('*').order('created_at', { ascending: false })
     if (filter !== 'all') q = q.eq('status', filter)
-    const { data } = await q.limit(50)
-    setRequests((data as RequestWithUser[]) ?? [])
+    const { data: reqs, error: reqError } = await q.limit(50)
+    if (reqError) {
+      setError(reqError.message)
+      setRequests([])
+      setLoading(false)
+      return
+    }
+    const list = (reqs ?? []) as Request[]
+    const userIds = [...new Set(list.map(r => r.user_id))]
+    const reqIds = list.map(r => r.id)
+    const [{ data: profs }, { data: photos }] = await Promise.all([
+      userIds.length ? supabase.from('profiles').select('*').in('id', userIds) : Promise.resolve({ data: [] }),
+      reqIds.length ? supabase.from('kitchen_photos').select('*').in('request_id', reqIds) : Promise.resolve({ data: [] }),
+    ])
+    const profileById = new Map((profs as Profile[] ?? []).map(p => [p.id, p]))
+    setRequests(list.map(r => ({
+      ...r,
+      profiles: profileById.get(r.user_id) as RequestWithUser['profiles'],
+      kitchen_photos: (photos as KitchenPhoto[] ?? []).filter(p => p.request_id === r.id),
+    })))
     setLoading(false)
   }
 
@@ -38,6 +56,91 @@ export default function AdminRequestsPage() {
     setSelectedPrefs(null)
     const { data } = await supabase.from('user_preferences').select('*').eq('user_id', req.user_id).single()
     setSelectedPrefs(data as UserPreferences | null)
+  }
+
+  async function copyAiPrompt() {
+    if (!selected) return
+    const meta = selected.metadata as Record<string, unknown> ?? {}
+    const name = selected.profiles?.first_name ?? 'the customer'
+    const allergies = selectedPrefs?.allergies?.length ? `Allergies: ${selectedPrefs.allergies.join(', ')}` : ''
+    const dietary = selectedPrefs?.dietary_restrictions?.length ? `Dietary restrictions: ${selectedPrefs.dietary_restrictions.join(', ')}` : ''
+    const dislikes = selectedPrefs?.disliked_foods?.length ? `Dislikes: ${selectedPrefs.disliked_foods.join(', ')}` : ''
+    const restrictions = [allergies, dietary, dislikes].filter(Boolean).join('\n') || 'None specified'
+
+    let prompt = ''
+
+    if (selected.request_type === 'photo_recognition') {
+      const photoUrls: string[] = []
+      for (const photo of selected.kitchen_photos ?? []) {
+        const { data } = await supabase.storage.from('kitchen-photos').createSignedUrl(photo.storage_path, 3600)
+        if (data?.signedUrl) photoUrls.push(data.signedUrl)
+      }
+      prompt = `You are helping a meal planning service identify ingredients from a kitchen photo.
+
+Customer: ${name}
+Dietary info:
+${restrictions}
+
+Please analyze the kitchen photo(s) below and list all visible ingredients. For each ingredient, include an estimated quantity if possible.
+
+Format your response as a simple list:
+- [ingredient name]: [estimated quantity]
+
+${photoUrls.length > 0 ? 'Photo URL(s):\n' + photoUrls.join('\n') : '(No photos attached)'}`
+    }
+
+    else if (selected.request_type === 'meal_recommendation') {
+      prompt = `You are helping a meal planning service recommend meals for a customer.
+
+Customer: ${name}
+Dietary info:
+${restrictions}
+
+Request details:
+- People: ${meta.people ?? 1}
+- Available cook time: ${meta.cook_time ?? 'flexible'}
+- Energy level: ${meta.energy_level ?? 'not specified'}
+- Willing to buy missing ingredients: ${meta.willing_to_buy ? 'Yes' : 'No'}
+- Cravings/notes: ${meta.cravings ?? 'None'}
+
+Please suggest 3 meal options. For each meal provide:
+1. Meal name
+2. Brief description (1-2 sentences)
+3. Prep time + cook time
+4. Difficulty (easy/medium/hard)
+5. Ingredients list (mark which ones are commonly in most kitchens)
+6. Step-by-step instructions`
+    }
+
+    else if (selected.request_type === 'meal_plan') {
+      prompt = `You are helping a meal planning service create a meal plan for a customer.
+
+Customer: ${name}
+Dietary info:
+${restrictions}
+
+Request details:
+- Days: ${meta.days ?? 5}
+- People: ${meta.people ?? 1}
+- Meal types: ${(meta.meals as string[] ?? ['dinner']).join(', ')}
+- Batch cooking OK: ${meta.batch_cooking ? 'Yes' : 'No'}
+- Prioritize existing ingredients: ${meta.prioritize_existing ? 'Yes' : 'No'}
+- Budget: ${meta.budget ?? 'Not specified'}
+- Schedule notes: ${meta.constraints ?? 'None'}
+
+Please create a ${meta.days ?? 5}-day meal plan. For each meal provide:
+- Day and meal type (breakfast/lunch/dinner)
+- Meal name
+- Brief description
+- Prep time + cook time
+- Instructions (brief)
+
+Group by day and keep it practical for a home cook.`
+    }
+
+    await navigator.clipboard.writeText(prompt)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2500)
   }
 
   async function updateStatus(id: string, status: Request['status']) {
@@ -56,7 +159,7 @@ export default function AdminRequestsPage() {
 
   return (
     <AdminLayout title="Requests">
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         {(['all', 'pending', 'processing', 'completed'] as Filter[]).map(f => (
           <button key={f} onClick={() => setFilter(f)}
             className={`px-3 py-1.5 rounded-xl text-sm font-medium capitalize border transition-all ${filter === f ? 'bg-sage-600 text-white border-sage-600' : 'border-cream-300 text-sage-600 bg-white'}`}>
@@ -68,9 +171,10 @@ export default function AdminRequestsPage() {
 
       <div className="flex gap-4">
         {/* List */}
-        <div className="flex-1 space-y-2">
+        <div className="flex-1 min-w-0 space-y-2">
           {loading && <p className="text-sage-400 text-sm">Loading…</p>}
-          {!loading && requests.length === 0 && <p className="text-sage-400 text-sm">No requests found.</p>}
+          {error && <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl p-3">Could not load requests: {error}</p>}
+          {!loading && !error && requests.length === 0 && <p className="text-sage-400 text-sm">No requests found.</p>}
           {requests.map(req => (
             <button key={req.id} onClick={() => selectRequest(req)}
               className={`w-full text-left bg-white rounded-2xl border p-4 hover:border-sage-300 transition-all ${selected?.id === req.id ? 'border-sage-500' : 'border-cream-200'}`}>
@@ -87,10 +191,10 @@ export default function AdminRequestsPage() {
 
         {/* Detail panel */}
         {selected && (
-          <div className="w-80 bg-white rounded-3xl border border-cream-200 p-4 space-y-4 h-fit sticky top-0">
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-4 md:static md:inset-auto md:z-auto md:w-80 md:shrink-0 md:rounded-3xl md:border md:border-cream-200 md:h-fit md:sticky md:top-0">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sage-800">{typeLabel[selected.request_type]}</h3>
-              <button onClick={() => setSelected(null)} className="text-sage-400 hover:text-sage-600">✕</button>
+              <button onClick={() => setSelected(null)} className="p-2 -m-2 text-lg text-sage-400 hover:text-sage-600">✕</button>
             </div>
 
             <div className="space-y-2 text-sm">
@@ -124,6 +228,11 @@ export default function AdminRequestsPage() {
             <div className="space-y-2">
               <p className="text-xs font-semibold text-sage-500">Actions</p>
               <div className="flex flex-wrap gap-2">
+                <button onClick={copyAiPrompt}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 text-white rounded-xl text-xs font-medium hover:bg-purple-700 transition-colors">
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? 'Copied!' : 'Copy AI prompt'}
+                </button>
                 {selected.status === 'pending' && (
                   <button onClick={() => updateStatus(selected.id, 'processing')} className="px-3 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-medium">Start processing</button>
                 )}
@@ -154,7 +263,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-2">
       <span className="text-sage-400 shrink-0">{label}</span>
-      <span className="text-sage-800 text-right">{value}</span>
+      <span className="text-sage-800 text-right break-all">{value}</span>
     </div>
   )
 }
