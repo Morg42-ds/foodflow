@@ -16,6 +16,11 @@
     @apply bg-cream-50 text-sage-900;
     overscroll-behavior-y: contain;
   }
+
+  /* Prevent iOS auto-zoom on input focus (requires font-size >= 16px) */
+  input, textarea, select {
+    font-size: 16px !important;
+  }
 }
 
 @layer utilities {
